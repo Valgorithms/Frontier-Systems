@@ -160,8 +160,9 @@ geometry from rendering entirely and is now the default
 
 Godot's 2D UI (panels, buttons, text in `Control` nodes) is drawn with
 quads by the engine's canvas renderer. Making it polygon-free would mean
-replacing Godot's UI system with a custom SDF-drawn UI. This phase keeps
-Godot UI unless the owner decides otherwise.
+replacing Godot's UI system with a custom SDF-drawn UI. Decision (project
+owner, December 2026): keep Godot's UI. The polygon-free requirement covers
+the 3D world and world-space text, not menus and panels.
 
 ## Later phases
 
