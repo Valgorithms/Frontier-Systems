@@ -43,3 +43,9 @@
 - Treat generated code, plans, schemas, and asset suggestions as proposals. Review every diff for correctness, permissions, persistence, Windows compatibility, documentation, and license provenance before accepting it.
 - Use `docs/research/reference-manifest.csv` for pinned source references. The user authorized narrow `/tg/station` code consultation for behavioral or architectural research; do not transcribe upstream code into this MIT project, and record each reviewed path and its independent requirement. Baystation's current README says generative AI is not welcome: never provide Baystation source or source-derived excerpts to AI systems; use only human-written requirement notes. A repository-level license does not authorize code reuse; any proposed reuse needs file-level rights review and explicit approval.
 - Keep model use out of runtime authorization. LLM output and player-authored programs must pass the same server-owned schemas, capability checks, limits, and command validation as other inputs.
+
+## Skills
+
+| Skill | Use when |
+| --- | --- |
+| [`frontier-rendering-references`](.agents/skills/frontier-rendering-references/SKILL.md) | Planning or writing SDF or shader rendering code, or choosing a third-party shader, texture or HDRI |
