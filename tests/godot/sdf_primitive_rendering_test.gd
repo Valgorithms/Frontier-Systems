@@ -22,6 +22,7 @@ func run() -> void:
 	check_scene_packing()
 	await check_runtime_binding()
 	await check_polygon_free_mode()
+	await check_traced_text()
 	check_presentation_policy()
 	print("sdf_primitive_rendering_test failures=%d" % failures)
 	quit(1 if failures > 0 else 0)
@@ -172,16 +173,58 @@ func check_polygon_free_mode() -> void:
 	root.add_child(hidden)
 	renderer.pack_scene()
 	var stats: Dictionary = renderer.stats()
-	check(stats["raymarched"] == 1 and stats["hidden_raster"] == 1, "only visible primitives are packed and their raster instances hidden: %s" % stats)
-	var launcher: MeshInstance3D = renderer.raymarch_launcher()
-	check(launcher != null and launcher.visible and launcher.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "one screen launcher, casting no shadow maps")
-	check(int(launcher.material_override.get_shader_parameter(&"sdf_primitive_count")) == 1, "the trace pass sees the packed count")
+	check(stats["raymarched"] == 1 and stats["hidden_raster"] == 1 and stats["worlds"] == 1, "only visible primitives are packed and their raster instances hidden: %s" % stats)
+	var trace: Dictionary = renderer.raymarch_pass()
+	check(not trace.is_empty() and (trace["instance"] as RID).is_valid(), "the root world has one screen trace instance (a server instance, not a scene node)")
+	check(int((trace["material"] as ShaderMaterial).get_shader_parameter(&"sdf_primitive_count")) == 1, "the trace pass sees the packed count")
+	var bare := MeshInstance3D.new()
+	bare.mesh = SphereMesh.new()
+	root.add_child(bare)
+	renderer.pack_scene()
+	check(renderer.stats()["raymarched"] == 2, "a mesh with no material is traced with the default SDF material")
+	bare.queue_free()
 	check(instance.visible and (instance.mesh as BoxMesh).size == Vector3(1, 2, 3), "node state is untouched; only the server instance is hidden")
 	renderer.set_mode(&"proxy")
-	check(renderer.raymarch_launcher() == null and renderer.stats()["hidden_raster"] == 0, "proxy mode removes the launcher and restores proxies")
+	check(renderer.raymarch_pass().is_empty() and renderer.stats()["hidden_raster"] == 0, "proxy mode frees the trace pass and restores proxies")
 	renderer.set_mode(&"raymarch")
 	instance.queue_free()
 	hidden.queue_free()
+	await process_frame
+
+
+func check_traced_text() -> void:
+	var renderer: Node = root.get_node_or_null("SdfPrimitiveRenderer")
+	if renderer == null:
+		return
+	var label := Label3D.new()
+	label.text = "Ab\nc"
+	label.font_size = 40
+	label.pixel_size = 0.01
+	label.modulate = Color("#ffe066")
+	label.position = Vector3(1, 2, 3)
+	root.add_child(label)
+	var plain := Label3D.new()
+	plain.text = "x"
+	plain.font = SystemFont.new()
+	root.add_child(plain)
+	renderer.pack_scene()
+	var text: SdfTextScene = renderer.text
+	check(text.label_count == 1, "MSDF labels are traced; others keep their quads: %d" % text.label_count)
+	check(text.glyph_count == 3, "one glyph row per visible glyph across lines: %d" % text.glyph_count)
+	var row := text.label_row(0)
+	var origin := Vector3(row[3], row[7], row[11])
+	check(origin.is_equal_approx(-Vector3(1, 2, 3)), "label rows hold the world-to-label matrix")
+	check(is_equal_approx(row[12], Color("#ffe066").r) and int(row[20]) == 0 and int(row[21]) == 3, "colour and glyph range")
+	var top := text.glyph_row(0)
+	var bottom := text.glyph_row(2)
+	check(top[1] > bottom[3], "the first line sits above the second (label y is up)")
+	check(top[0] < 0.0 and top[0] > row[24] and top[3] < row[27], "glyphs are centred and inside the label bounds")
+	check(top[4] >= 0.0 and top[6] <= 1.0 and top[6] > top[4], "atlas UVs are normalized")
+	check(text.atlas != null and text.atlas.get_layers() >= 1, "the MSDF atlas is uploaded")
+	var stats: Dictionary = renderer.stats()
+	check(stats["traced_labels"] == 1 and stats["traced_glyphs"] == 3, "text counters are reported")
+	label.queue_free()
+	plain.queue_free()
 	await process_frame
 
 

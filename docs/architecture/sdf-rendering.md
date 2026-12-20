@@ -93,16 +93,19 @@ geometry from rendering entirely and is now the default
  every _process has run
         |
  RenderingServer.frame_pre_draw -> SdfPrimitiveRenderer.pack_scene()
+   per World3D (root and every own_world_3d SubViewport):
    - SdfScene packs every visible SDF primitive into a float texture
-   - each MeshInstance3D's server instance is hidden (node state untouched)
+   - SdfTextScene packs every Label3D's glyphs plus the MSDF font atlas
+   - mesh and label server instances are hidden (node state untouched)
         |
- Godot opaque pass draws exactly one object: the screen launcher
+ Godot opaque pass draws exactly one object per world: the screen launcher
    sdf_raymarch.gdshader, once per pixel and view:
      ray from INV_PROJECTION/INV_VIEW -> trace every packed primitive
-     -> nearest hit -> DEPTH, NORMAL, LIGHT_VERTEX, ALBEDO...
+     -> nearest hit; then text planes in front of it (MSDF coverage)
+     -> DEPTH, NORMAL, LIGHT_VERTEX, ALBEDO, EMISSION
    light(): Lambert + GGX, times an SDF soft-shadow ray per light
         |
- Godot continues: ambient, fog, transparent pass (Label3D), tonemap, UI
+ Godot continues: ambient, fog, transparent pass, tonemap, 2D UI
 ```
 
 | File | Role |
@@ -110,10 +113,12 @@ geometry from rendering entirely and is now the default
 | `sdf_shapes.gdshaderinc` | Shape library shared by both modes |
 | `sdf_raymarch.gdshader` | Scene tracer, lighting and soft shadows |
 | `sdf_scene.gd` | `SdfScene`: versioned primitive texture layout (documented in the file) |
+| `sdf_text_scene.gd` | `SdfTextScene`: versioned label and glyph layout, MSDF atlas upload |
 | `sdf_primitive_renderer.gd` | Mode switch, per-frame packing, raster hiding, launcher |
 
-- **What the GPU draws.** One quad, which the vertex shader pins to the
-  viewport in clip space. It is a launch surface that starts one pixel shader
+- **What the GPU draws.** One quad per World3D, created directly as a
+  `RenderingServer` instance (no scene node), which the vertex shader pins to
+  the viewport in clip space. It is a launch surface that starts one pixel shader
   per screen pixel, like Shadertoy's fullscreen pass, not scene geometry.
   `RenderingServer` frame counters in the test scene: raster meshes
   **27,214 primitives in 25 draw calls**, SDF raymarch **2 primitives in
@@ -122,15 +127,24 @@ geometry from rendering entirely and is now the default
   hidden meshes cast none, so no shadow-map geometry is drawn either.
   `light()` marches a soft-shadow ray through the SDF primitives toward each
   light, which gives penumbrae and no acne.
-- **Integration kept.** Writing `DEPTH` keeps fog, the transparent pass and
-  `Label3D` occlusion correct. Godot still supplies ambient light,
+- **World text is traced too.** Each `Label3D` (MSDF font) becomes a text
+  plane: billboards are oriented to the viewport camera on the CPU, glyph
+  rectangles and atlas UVs come from the `TextServer`, and coverage and
+  outline are computed from the atlas's multichannel distance at the
+  pixel's footprint. Text over a lit surface is composited inside the same
+  fragment (surface albedo and specular times 1 − a, plus text as
+  emission), and text over empty space blends with the solid background
+  colour. Labels with non-MSDF fonts keep their quads.
+- **Integration kept.** Writing `DEPTH` keeps fog and the transparent pass
+  correct. Godot still supplies ambient light,
   tonemapping, XR multiview (per-view matrices) and post-processing.
   Picking and physics are unaffected because world selection and the XR
   pointer use physics ray queries against colliders.
 - **Node contracts unchanged.** Presentation code and tests still build
   `MeshInstance3D` + `BoxMesh` and so on. The meshes are now only shape
-  descriptions read by `SdfScene`. Unsupported meshes keep drawing as
-  proxies rather than vanishing.
+  descriptions read by `SdfScene`; a primitive mesh with no material at all
+  is traced with a default `SdfMaterial`. Unsupported meshes keep drawing
+  as proxies rather than vanishing.
 - **Materials.** Albedo is stored as authored and linearized in the shader on
   Forward+ and Mobile (Compatibility shades in sRGB, matching its
   `source_color` handling). Dielectric F0 is 0.04 (StandardMaterial3D's
@@ -140,8 +154,10 @@ geometry from rendering entirely and is now the default
   overview 0.3%, context 1.0%, geometry 1.2% and terrain 2.8% of pixels
   differ by more than 16/255 on Forward+, and similar on Compatibility. The
   differences are the softer SDF shadow edges. In the primitive test scene,
-  sampled pixels match within 1–5/255. Hardware GPU, D3D12 and VR frame
-  time are not measured yet.
+  sampled pixels match within 1–5/255. In the integrated client
+  (`capture_machinery_activity.gd`, own-world SubViewport with machine
+  title text), 3.3% of pixels differ from proxy mode. Hardware GPU, D3D12
+  and VR frame time are not measured yet.
 
 ### Remaining work for phase 2
 
@@ -152,9 +168,9 @@ geometry from rendering entirely and is now the default
 2. **Zero-primitive compute path.** On Forward+ and Mobile, a
    `CompositorEffect` compute pass can replace the launcher quad once the
    tracer also writes a depth target Godot's later passes can use.
-3. **World text.** `Label3D` still draws textured quads in the transparent
-   pass. Move labels into the trace as plane SDFs sampled from the MSDF
-   glyph atlas, then delete the proxy mode.
+3. **Text polish.** Oblique, non-billboard labels use the head-on pixel
+   footprint, so their edges alias at grazing angles. Kerning and
+   fallback-font glyphs are not applied yet.
 
 ### Scope boundary: 2D UI
 
