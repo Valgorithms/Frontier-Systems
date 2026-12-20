@@ -139,7 +139,7 @@ static func _box(parent: Node3D, size: Vector3, color: Color) -> MeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color
 	mesh.material_override = material

@@ -12,7 +12,7 @@ var preview: ProceduralHabitatPreview
 var _world: WorldRuntime
 var _active: bool = false
 var _status: Label3D
-var _hand_materials: Array[StandardMaterial3D] = []
+var _hand_materials: Array[SdfMaterial] = []
 var _elapsed: float = 0.0
 var _built: bool = false
 var _xr_interface: OpenXRInterface
@@ -76,7 +76,7 @@ func build_preview() -> void:
 		var shape := BoxMesh.new()
 		shape.size = Vector3(0.06, 0.06, 0.12)
 		mesh.mesh = shape
-		var material := StandardMaterial3D.new()
+		var material := SdfMaterial.new()
 		material.albedo_color = Color("#52a3ba")
 		mesh.material_override = material
 		_hand_materials.append(material)

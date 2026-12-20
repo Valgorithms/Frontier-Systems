@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 PromiseDispatcher="*res://src/core/async/promise_dispatcher.gd"
 SteamProvider="*res://src/integrations/steam/godot_steam_provider.gd"
 PlayerControls="*res://src/presentation/input/player_controls.gd"
+SdfPrimitiveRenderer="*res://src/presentation/rendering/sdf/sdf_primitive_renderer.gd"
 
 [display]
 

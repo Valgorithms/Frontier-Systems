@@ -60,7 +60,7 @@ func present(candidate: Dictionary, selected_id: String) -> void:
 	_selected = selected_id
 	for id in _panels:
 		var mesh := _panels[id].get_child(0) as MeshInstance3D
-		(mesh.material_override as StandardMaterial3D).albedo_color = Color("#f1c75b") if id == selected_id else Color("#739caa")
+		(mesh.material_override as SdfMaterial).albedo_color = Color("#f1c75b") if id == selected_id else Color("#739caa")
 	if candidate.is_empty() or not ConstructedRoomSurface.decode(candidate).is_success: return
 	_ghost = _mesh(candidate, Color(0.25, 0.8, 0.9, 0.3))
 	add_child(_ghost)
@@ -74,7 +74,7 @@ static func _mesh(surface: Dictionary, color: Color) -> MeshInstance3D:
 	mesh.mesh = box
 	var center_y: int = int(surface["height_millimetres"]) + (-6 if surface["kind"] == "floor" else 6)
 	mesh.position = ProceduralWorldInventoryPreview.DISPLAY_ORIGIN + Vector3(float(bounds[0] + bounds[1]) / 2000.0, float(center_y) / 1000.0, float(bounds[2] + bounds[3]) / 2000.0)
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	if color.a < 1.0: material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

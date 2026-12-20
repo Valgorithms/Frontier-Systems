@@ -31,7 +31,7 @@ static func build(parent: Node3D, fitted: Array) -> Dictionary:
 		rotors.append(rotor)
 	var indicator: MeshInstance3D = _box(root, Vector3(0.13, 0.045, 0.018), Vector3(0.22, 0.22, -0.345), Color(0.65, 0.4, 0.7))
 	indicator.name = "ActivityIndicator"
-	var material: StandardMaterial3D = indicator.material_override
+	var material: SdfMaterial = indicator.material_override
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return {"root": root, "rotors": rotors, "indicator": indicator}
 
@@ -41,7 +41,7 @@ static func present(parts: Dictionary, phases: Dictionary, color: Color) -> void
 		if not is_finite(float(value)): return
 	for rotor in parts["rotors"]:
 		rotor.basis = Basis(rotor.get_meta("axis"), float(phases.get(rotor.get_meta("kind"), 0.0)))
-	var material: StandardMaterial3D = parts["indicator"].material_override
+	var material: SdfMaterial = parts["indicator"].material_override
 	material.albedo_color = color
 
 
@@ -51,7 +51,7 @@ static func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> Me
 	mesh.size = size
 	visual.mesh = mesh
 	visual.position = at
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	visual.material_override = material
 	parent.add_child(visual)

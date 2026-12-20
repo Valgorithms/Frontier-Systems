@@ -15,10 +15,10 @@ var _signs: Array[float] = []
 
 func _ready() -> void:
 	name = "LocalWalkerVisual"
-	var suit := StandardMaterial3D.new()
+	var suit := SdfMaterial.new()
 	suit.albedo_color = Color("#6cb8c5")
 	suit.roughness = 0.85
-	var trim := StandardMaterial3D.new()
+	var trim := SdfMaterial.new()
 	trim.albedo_color = Color("#294856")
 	trim.roughness = 0.85
 	var torso := BoxMesh.new()

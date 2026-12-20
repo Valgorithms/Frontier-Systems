@@ -134,7 +134,7 @@ func activate_character(view_mode: int) -> void:
 func _box(node_name: String, dimensions: Vector3, location: Vector3, color: Color, collidable: bool = true) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	material.roughness = 0.8
 	var instance := MeshInstance3D.new()

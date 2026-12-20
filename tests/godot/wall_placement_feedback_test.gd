@@ -38,10 +38,10 @@ func finish() -> void:
 	check(ghost.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "ghost never casts a physical-looking shadow")
 	check((preview._feedback_root.get_child(preview._feedback_root.get_child_count() - 1) as Label3D).text == "UNSUBMITTED WALL PREVIEW", "world label distinguishes draft from pending and settled walls")
 	check(panel._placement_status.text.contains("[0, 0, -1000] mm") and not panel._placement_status.text.contains("estimated") and not panel._placement_status.text.contains("distance"), "draft reports millimetre pose without predicting reach")
-	var draft_color: Color = (ghost.material_override as StandardMaterial3D).albedo_color
+	var draft_color: Color = (ghost.material_override as SdfMaterial).albedo_color
 	panel._axes[0].value = 42
 	ghost = preview._feedback_root.get_child(0)
-	check((ghost.material_override as StandardMaterial3D).albedo_color == draft_color, "out of reach draft keeps neutral geometry color")
+	check((ghost.material_override as SdfMaterial).albedo_color == draft_color, "out of reach draft keeps neutral geometry color")
 	panel._axes[0].value = 0
 	var footprint: MeshInstance3D = preview._feedback_root.get_child(1)
 	check((footprint.mesh as BoxMesh).size.x == 1, "X footprint follows panel width")
