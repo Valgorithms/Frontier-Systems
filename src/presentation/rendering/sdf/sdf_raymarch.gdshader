@@ -30,6 +30,15 @@ uniform float msdf_pixel_range = 8.0;
 uniform vec4 background_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform bool background_is_color = false;
 
+// Verification only (tools/godot/verify_sdf_trace.gd); 0 in normal play.
+// debug_view: 1 = primitive id palette, 2 = world normal, 3 = shadow toward debug_light.
+// debug_break: injected defects that the verification checks must catch:
+// 1 = too few steps, 2 = coarse epsilon, 3 = flipped normals, 4 = per-frame ray jitter,
+// 5 = layout off by one texel (dims read from the albedo texel).
+uniform int debug_view = 0;
+uniform int debug_break = 0;
+uniform vec3 debug_light = vec3(0.0, 1.0, 0.0);
+
 const int SDF_MAX_STEPS = 96;
 const int FLAG_UNSHADED = 1;
 const int FLAG_ALPHA = 2;
@@ -71,7 +80,7 @@ Primitive sdf_fetch(int index) {
 	vec4 r2 = texelFetch(sdf_scene_data, ivec2(2, index), 0);
 	// Rows of the affine matrix; GLSL constructors take columns.
 	p.world_to_object = transpose(mat4(r0, r1, r2, vec4(0.0, 0.0, 0.0, 1.0)));
-	p.dims = texelFetch(sdf_scene_data, ivec2(3, index), 0);
+	p.dims = texelFetch(sdf_scene_data, ivec2(debug_break == 5 ? 4 : 3, index), 0);
 	p.albedo = texelFetch(sdf_scene_data, ivec2(4, index), 0);
 	p.albedo.rgb = sdf_linear(p.albedo.rgb);
 	vec4 params = texelFetch(sdf_scene_data, ivec2(5, index), 0);
@@ -103,8 +112,9 @@ float sdf_trace_primitive(Primitive p, vec3 origin, vec3 direction, float t_min,
 		return -1.0;
 	}
 	float scale = max(bounds.x, max(bounds.y, bounds.z));
-	float epsilon = max(scale * 2e-4, 1e-5);
-	for (int i = 0; i < SDF_MAX_STEPS; i++) {
+	float epsilon = max(scale * (debug_break == 2 ? 5e-2 : 2e-4), 1e-5);
+	int max_steps = debug_break == 1 ? 6 : SDF_MAX_STEPS;
+	for (int i = 0; i < max_steps; i++) {
 		float dist = sdf_eval(p, o + d * t);
 		if (dist < epsilon) return t;
 		t += dist / stretch;
@@ -223,6 +233,9 @@ void fragment() {
 	vec3 mid_world = (INV_VIEW_MATRIX * vec4(mid_view.xyz / mid_view.w, 1.0)).xyz;
 	vec3 origin = near_world;
 	vec3 direction = normalize(mid_world - near_world);
+	if (debug_break == 4) {
+		direction = normalize(direction + vec3(sin(TIME * 91.0), cos(TIME * 57.0), 0.0) * 0.002);
+	}
 
 	float best_t = 1e20;
 	int best = -1;
@@ -249,6 +262,7 @@ void fragment() {
 	if (best >= 0) {
 		vec3 surface = origin + direction * best_t;
 		world_normal = sdf_world_normal(hit, surface);
+		if (debug_break == 3) world_normal = -world_normal;
 		v_world_hit = surface;
 	} else {
 		v_world_hit = world_hit;
@@ -287,6 +301,21 @@ void fragment() {
 		albedo *= 1.0 - text.a;
 		emission = emission * (1.0 - text.a) + text.rgb * text.a;
 		specular *= 1.0 - text.a;
+	}
+	if (debug_view != 0) {
+		// Exact, unlit outputs for the verification runner.
+		vec3 debug_color = vec3(0.0);
+		if (debug_view == 1 && best >= 0) {
+			int code = best + 1;
+			debug_color = vec3(float(code % 7), float((code / 7) % 7), float((code / 49) % 7)) / 6.0;
+		} else if (debug_view == 2) {
+			debug_color = world_normal * 0.5 + 0.5;
+		} else if (debug_view == 3 && best >= 0) {
+			debug_color = vec3(sdf_soft_shadow(v_world_hit + world_normal * 2e-3, normalize(debug_light), shadow_distance));
+		}
+		albedo = vec3(0.0);
+		emission = sdf_linear(debug_color);
+		specular = 0.0;
 	}
 	ALBEDO = albedo;
 	EMISSION = emission;

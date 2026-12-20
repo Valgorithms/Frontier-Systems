@@ -159,6 +159,36 @@ geometry from rendering entirely and is now the default
   title text), 3.3% of pixels differ from proxy mode. Hardware GPU, D3D12
   and VR frame time are not measured yet.
 
+### Exact-picture verification
+
+`tools/godot/verify_sdf_trace.gd` follows the `frontier-render-verification`
+skill. It renders a test scene (rotated, non-uniformly scaled, thin and
+overlapping primitives of every kind) through debug views of the tracer
+(primitive id palette, world normals, shadow toward a fixed light). It then
+compares them per pixel with a CPU truth computed from the same packed
+`SdfScene` rows using analytic intersections only: slabs and planes for boxes
+and prisms, and quadratics for ellipsoids, capsules and cone frusta.
+
+Results at 192×144 (Forward+ on lavapipe and Compatibility on llvmpipe,
+both CPU drivers, December 2026):
+
+| Check | Forward+ | Compatibility |
+| --- | --- | --- |
+| Interior holes / extras | 0 / 0 of 15,887 hit pixels | 0 / 0 |
+| Silhouette pixels disagreeing | 0 of 1,971 | 0 of 1,971 |
+| Normal error, mean / max | 0.31° / 0.32° (8-bit encoding) | 0.31° / 0.45° |
+| Changed pixels between identical frames | 0 | 0 |
+| Hard-shadow disagreement | 5 of 14,485 robust pixels | 5 of 14,485 |
+| Pops over 10 camera steps (worst frame) | 0 | 0 |
+
+Every check was seen to fail with an injected defect (`--break=`):
+`steps` gave 110 holes and pops, `epsilon` failed silhouettes (4.6%) and
+normals, `normal` failed normals and shadows, `jitter` changed 73 pixels
+between identical frames, and `layout` failed every shape check. The
+runner's first run caught a bug in the truth itself: window stretch had
+skewed its rays. Not measured: hardware GPUs, D3D12, VR, or scenes beyond
+the test set.
+
 ### Remaining work for phase 2
 
 1. **Acceleration.** Each pixel currently slab-tests every primitive, plus
