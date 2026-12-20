@@ -18,8 +18,8 @@ static func box(parent: Node3D, size: Vector3, offset: Vector3, color: Color) ->
 	parent.add_child(node)
 	return node
 
-static func material(color: Color) -> StandardMaterial3D:
-	var result := StandardMaterial3D.new()
+static func material(color: Color) -> SdfMaterial:
+	var result := SdfMaterial.new()
 	result.albedo_color = color
 	result.roughness = 0.72
 	result.metallic = 0.25

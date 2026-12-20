@@ -12,7 +12,7 @@ static func box(parent: Node3D, size: Vector3, location: Vector3, color: Color) 
 	var instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	material.roughness = 0.85
 	instance.mesh = mesh

@@ -219,7 +219,7 @@ static func _cylinder(parent: Node3D, offset: Vector3, color: Color, radius: flo
 	mesh.bottom_radius = radius
 	mesh.height = height
 	visual.mesh = mesh
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	visual.material_override = material
 	visual.position = offset
@@ -235,7 +235,7 @@ static func _box(parent: Node3D, size: Vector3, color: Color, offset: Vector3) -
 	var box := BoxMesh.new()
 	box.size = size
 	visual.mesh = box
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	visual.material_override = material
 	visual.position = offset
@@ -272,7 +272,7 @@ func present_feedback(feedback: Dictionary) -> void:
 	_feedback_box(_feedback_root, size, color, target + Vector3(0, size.y / 2.0, 0))
 	var ghost: MeshInstance3D = _feedback_root.get_child(_feedback_root.get_child_count() - 1)
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material: StandardMaterial3D = ghost.material_override
+	var material: SdfMaterial = ghost.material_override
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_footprint(_feedback_root, target, size, Color(color, 1.0))
 	var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
@@ -306,7 +306,7 @@ static func _feedback_box(parent: Node3D, size: Vector3, color: Color, at: Vecto
 	_box(parent, size, color, at)
 	var visual: MeshInstance3D = parent.get_child(parent.get_child_count() - 1)
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material: StandardMaterial3D = visual.material_override
+	var material: SdfMaterial = visual.material_override
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 

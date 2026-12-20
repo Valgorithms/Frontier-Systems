@@ -18,7 +18,7 @@ func _ready() -> void:
 	torso.radius = 0.22
 	torso.height = 0.75
 	mesh = torso
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = Color("#5dba87")
 	material.roughness = 0.8
 	material_override = material

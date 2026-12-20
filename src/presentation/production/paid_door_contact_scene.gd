@@ -40,7 +40,7 @@ func _receive(record: Dictionary) -> void:
 		var geometry := BoxMesh.new()
 		geometry.size = shape.size
 		mesh.mesh = geometry
-		var material := StandardMaterial3D.new()
+		var material := SdfMaterial.new()
 		material.albedo_color = Color(0.35, 0.48, 0.54) if box.role == 3 else Color(0.16, 0.22, 0.25)
 		mesh.material_override = material
 		body.add_child(mesh)

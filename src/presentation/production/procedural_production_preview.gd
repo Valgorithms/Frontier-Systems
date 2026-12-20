@@ -113,7 +113,7 @@ func _update_spatial_walls(walls: Dictionary) -> void:
 		var box := BoxMesh.new()
 		box.size = SpatialWallConstruction.SIZE
 		mesh.mesh = box
-		var material := StandardMaterial3D.new()
+		var material := SdfMaterial.new()
 		material.albedo_color = Color("#b7c2c8")
 		mesh.material_override = material
 		body.add_child(mesh)
@@ -148,7 +148,7 @@ func _box(size: Vector3, location: Vector3, color: Color) -> MeshInstance3D:
 	box.size = size
 	mesh.mesh = box
 	mesh.position = location
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	mesh.material_override = material
 	add_child(mesh)

@@ -14,6 +14,7 @@ Support initial development through the [Frontier Systems funding goal](https://
 
 - Optional OpenXR PC VR preview with a Quest 3 testing guide. Launch `tools/launch-client.ps1 -VR` for Mobile/Vulkan XR, or omit `-VR` for desktop. See [optional VR setup and current limitations](docs/development/quest-3-vr-testing.md).
 
+- All 3D presentation geometry is ray-traced from analytic signed distance fields over primitive proxy hulls, and world-space text uses a multichannel SDF font. See [SDF rendering](docs/architecture/sdf-rendering.md).
 - Godot 4.7 Forward+ project with a client/headless bootstrap, server-authoritative fixed-tick runner, component composition, bounded async continuations, and bounded TTL/LRU caching.
 - One headless Godot world-host build is intended to support both community-hosted and official worlds; local headless startup is the first development mode.
 - GodotSteam GDExtension 4.23.1 installed under `addons/godotsteam/` and wrapped by `GodotSteamProvider`.

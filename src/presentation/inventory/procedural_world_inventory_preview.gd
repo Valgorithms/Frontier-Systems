@@ -172,7 +172,7 @@ func _highlight() -> void:
 		_tray_labels[id].visible = labels_visible and _label_observation_available and id == context_root and not _tray_labels[id].text.is_empty()
 	for key in _visible_items:
 		var entry: Dictionary = _visible_items[key]
-		var material: StandardMaterial3D = entry["mesh"].material_override
+		var material: SdfMaterial = entry["mesh"].material_override
 		material.albedo_color = Color("#ffe066") if key == _selected_key else entry["color"]
 	if _selection_label != null:
 		_selection_label.target = null
@@ -187,7 +187,7 @@ func _highlight() -> void:
 func _box(parent: Node3D, dimensions: Vector3, location: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.albedo_color = color
 	material.roughness = 0.8
 	var instance := MeshInstance3D.new()

@@ -21,7 +21,7 @@ func configure(panel: XRSpatialAirlockPanel) -> ServiceResult:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.004, 0.004, 1.0)
 	_beam.mesh = box
-	var material := StandardMaterial3D.new()
+	var material := SdfMaterial.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color("#e8c76a")
 	_beam.material_override = material
