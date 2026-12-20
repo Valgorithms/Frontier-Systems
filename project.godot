@@ -32,6 +32,10 @@ window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[frontier]
+
+rendering/sdf_mode="raymarch"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

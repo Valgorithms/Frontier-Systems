@@ -19,7 +19,9 @@ func check(ok: bool, message: String) -> void:
 func run() -> void:
 	check_material_variants()
 	check_shape_fitting()
+	check_scene_packing()
 	await check_runtime_binding()
+	await check_polygon_free_mode()
 	check_presentation_policy()
 	print("sdf_primitive_rendering_test failures=%d" % failures)
 	quit(1 if failures > 0 else 0)
@@ -115,6 +117,71 @@ func check_runtime_binding() -> void:
 	plain.queue_free()
 	if owned:
 		renderer.queue_free()
+	await process_frame
+
+
+func check_scene_packing() -> void:
+	var scene := SdfScene.new()
+	var material := SdfMaterial.new()
+	material.albedo_color = Color(0.25, 0.5, 0.75, 1.0)
+	material.roughness = 0.6
+	material.metallic = 0.2
+	material.edge_rounding = 0.01
+	var world := Transform3D(Basis.from_euler(Vector3(0.3, 1.1, -0.4)).scaled(Vector3(2, 1, 0.5)), Vector3(4, -1, 7))
+	check(scene.add(world, SdfShapeBinding.Kind.FRUSTUM, Vector4(0.3, 0.4, 0.1, 0), material), "invertible primitive is packed")
+	check(not scene.add(Transform3D(Basis().scaled(Vector3(1, 0, 1)), Vector3.ZERO), 0, Vector4.ONE, material), "zero-scale primitive is skipped, not packed with a broken matrix")
+	check(scene.count == 1 and scene.row(0).size() == SdfScene.FLOATS_PER_PRIMITIVE, "one row of the documented width")
+	var row := scene.row(0)
+	var probe := Vector3(4.5, -0.25, 6.0)
+	var expected := world.affine_inverse() * probe
+	var packed := Vector3(
+		row[0] * probe.x + row[1] * probe.y + row[2] * probe.z + row[3],
+		row[4] * probe.x + row[5] * probe.y + row[6] * probe.z + row[7],
+		row[8] * probe.x + row[9] * probe.y + row[10] * probe.z + row[11])
+	check(packed.is_equal_approx(expected), "rows 0..2 are the world-to-object matrix")
+	check(Vector4(row[12], row[13], row[14], row[15]).is_equal_approx(Vector4(0.3, 0.4, 0.1, 0)), "dims follow the matrix")
+	check(is_equal_approx(row[16], 0.25) and is_equal_approx(row[18], 0.75), "albedo is stored as authored")
+	check(int(row[20]) == SdfShapeBinding.Kind.FRUSTUM and is_equal_approx(row[21], 0.6) and is_equal_approx(row[22], 0.2) and int(row[23]) == 0, "kind, roughness, metallic and flags")
+	check(is_equal_approx(row[24], 0.01), "edge rounding")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	scene.add(Transform3D.IDENTITY, 0, Vector4.ONE, material)
+	check(int(scene.row(1)[23]) == SdfScene.FLAG_UNSHADED | SdfScene.FLAG_ALPHA, "unshaded and alpha flags")
+	var texture := scene.commit()
+	check(texture.get_width() == SdfScene.TEXELS_PER_PRIMITIVE and texture.get_height() == 2, "texture holds one row per primitive")
+	scene.clear()
+	check(scene.commit().get_height() == 1 and scene.count == 0, "an empty scene still binds a valid texture")
+
+
+func check_polygon_free_mode() -> void:
+	var renderer: Node = root.get_node_or_null("SdfPrimitiveRenderer")
+	if renderer == null:
+		check(false, "SdfPrimitiveRenderer autoload is registered")
+		return
+	check(renderer.mode == &"raymarch", "polygon-free raymarching is the default mode")
+	var instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1, 2, 3)
+	instance.mesh = box
+	instance.material_override = SdfMaterial.new()
+	root.add_child(instance)
+	var hidden := MeshInstance3D.new()
+	hidden.mesh = BoxMesh.new()
+	hidden.material_override = SdfMaterial.new()
+	hidden.visible = false
+	root.add_child(hidden)
+	renderer.pack_scene()
+	var stats: Dictionary = renderer.stats()
+	check(stats["raymarched"] == 1 and stats["hidden_raster"] == 1, "only visible primitives are packed and their raster instances hidden: %s" % stats)
+	var launcher: MeshInstance3D = renderer.raymarch_launcher()
+	check(launcher != null and launcher.visible and launcher.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "one screen launcher, casting no shadow maps")
+	check(int(launcher.material_override.get_shader_parameter(&"sdf_primitive_count")) == 1, "the trace pass sees the packed count")
+	check(instance.visible and (instance.mesh as BoxMesh).size == Vector3(1, 2, 3), "node state is untouched; only the server instance is hidden")
+	renderer.set_mode(&"proxy")
+	check(renderer.raymarch_launcher() == null and renderer.stats()["hidden_raster"] == 0, "proxy mode removes the launcher and restores proxies")
+	renderer.set_mode(&"raymarch")
+	instance.queue_free()
+	hidden.queue_free()
 	await process_frame
 
 
