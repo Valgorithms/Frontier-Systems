@@ -1,6 +1,7 @@
 # SDF rendering
 
 Status: phase 1 implemented (all 3D presentation primitives and world-space text).
+Phase 2, polygon-free rendering, is planned below.
 Owner: presentation. No simulation, persistence or network contract changes.
 
 ## Goal
@@ -79,35 +80,115 @@ Not SDF yet: 2D UI text (see above), UI panel backgrounds (`StyleBoxFlat`, alrea
 analytic rectangles), the solid-colour environment background, and colliders
 (Jolt primitives, which are not rendered).
 
+## Phase 2: polygon-free rendering (next)
+
+Requirement from the project owner: the game must render **without polygons**.
+Phase 1 still rasterizes proxy hulls to find which pixels to shade, so it is a
+stepping stone. Phase 2 removes scene geometry from the GPU entirely.
+
+### Frame structure
+
+```
+ SdfScene (CPU, once per frame, dirty-tracked)
+   collect primitives, lights, camera  ->  packed storage buffers
+        |
+ CompositorEffect, callback PRE_TRANSPARENT (Forward+ and Mobile)
+   pass 1  tile binning (compute): project each primitive's world AABB,
+           write per 16x16-pixel tile candidate lists
+   pass 2  trace + shade (compute, one thread per pixel and view):
+           sphere trace min(SDF of tile candidates), shade, then write
+           the colour image and the depth buffer
+        |
+ Godot continues: transparent pass, fog, glow, tonemap, UI
+```
+
+- **No mesh is drawn.** Compute shaders write the colour and depth images
+  directly through `RenderingDevice`. No vertex or index buffer is involved,
+  not even a fullscreen triangle. Writing depth keeps Godot's later passes
+  (transparency, fog, post-processing) and `Camera3D.unproject` correct.
+- **Scene data.** A new `SdfPrimitive3D` (a `Node3D`) holds a shape kind,
+  dimensions and an `SdfMaterial`. `SdfScene` packs each primitive as a world
+  to object 3x4 matrix, kind, dims, albedo, roughness, metallic and flags,
+  and uploads only when something changed. Migration reuses Phase 1:
+  existing `MeshInstance3D` + `BoxMesh` call sites are read as shape
+  descriptions, and their raster instances are removed from the
+  `RenderingServer` scenario, so tests that inspect `mesh.size` keep working
+  while nothing is rasterized. Call sites then move to `SdfPrimitive3D`
+  file by file.
+- **Lighting is ours.** Without rasterized surfaces, Godot's light pipeline
+  doesn't run for the scene, so pass 2 shades it: `DirectionalLight3D`,
+  `OmniLight3D` and `SpotLight3D` nodes are collected into a light buffer,
+  ambient light comes from the active `Environment`, shading is GGX/Lambert
+  to match `StandardMaterial3D`, and shadows and ambient occlusion are traced
+  through the SDF (soft shadows for free, no shadow maps or acne).
+- **Acceleration.** Tile binning bounds per-pixel cost by local density
+  rather than scene size. Later, phase 4's world SDF volume replaces most
+  analytic evaluations for distant geometry.
+- **Picking and physics are unaffected.** World selection and the XR
+  pointer already use physics ray queries against colliders, not rendered
+  geometry.
+- **XR.** The compute passes loop over the render buffers' view count, so
+  stereo/multiview works the same way.
+- **Compatibility renderer.** OpenGL has no `RenderingDevice` or compute
+  stage. There, the same tracing code runs in a fragment shader over one
+  fullscreen triangle: one primitive per frame instead of one per object,
+  used only for the graphical CI captures and low-end fallback. Forward+ and
+  Mobile, the shipping renderers, draw zero polygons.
+- **World text.** `Label3D` draws textured quads. Phase 2 moves world text
+  into pass 2: each label becomes a plane SDF sampled from the same MSDF
+  glyph atlas, so text needs no quads either.
+- **Switch-over.** A project setting `frontier/rendering/sdf_mode`
+  (`proxy` | `raymarch`) selects the path while both exist. Captures in both
+  modes are compared like phase 1. The proxy path is deleted once raymarch
+  passes the render checks and VR frame-time budget.
+
+### Scope boundary: 2D UI
+
+Godot's 2D UI (panels, buttons, text in `Control` nodes) is drawn with
+quads by the engine's canvas renderer. Making it polygon-free would mean
+replacing Godot's UI system with a custom SDF-drawn UI. This phase keeps
+Godot UI unless the owner decides otherwise.
+
+### Phase 2 tasks
+
+1. `SdfScene` packing and `SdfPrimitive3D`, with headless tests for the
+   buffer layout (versioned, documented here).
+2. `CompositorEffect` skeleton writing a debug colour and depth from one
+   primitive, verified with Forward+ captures.
+3. Tile binning and multi-primitive tracing, at parity with phase 1 captures.
+4. Lighting: directional, omni and spot lights, ambient, SDF soft shadows and AO.
+5. Remove raster instances (`sdf_mode = raymarch`), plus the Compatibility
+   fullscreen fallback.
+6. World text in the trace pass, then delete the proxy path.
+
 ## Later phases
 
-2. **Composite shapes.** An `SdfShape` resource tree (union, subtraction,
+3. **Composite shapes.** An `SdfShape` resource tree (union, subtraction,
    intersection and smooth blends of primitives with local transforms),
-   flattened into a small instruction array that a single proxy evaluates.
-   This replaces multi-mesh silhouettes with one traced object, adds real
-   cut-outs (door openings, ports, bevels) and keeps a data-driven, versioned
-   definition alongside the existing catalogs.
-3. **World SDF.** A sparse brick or clipmap distance volume baked with
-   `RenderingDevice` compute from the shape list. It feeds soft shadows,
-   ambient occlusion and reflections, and deformable regolith: excavation and
-   fill become SDF edits that match the terrain-parcel gameplay. Opaque
-   objects can then move from per-object proxies to one full-screen trace in a
-   `CompositorEffect` that writes depth.
-4. **Top-down 2D mode.** Civ13, Space Station 13 and Pocket Stronghold are
-   tile-based top-down games. Their remakes can use the same SDF vocabulary in
-   2D `CanvasItem` shaders (tiles, walls, items and lighting from 2D distance
-   fields, plus Godot's built-in 2D SDF for occluders), rather than sprite
-   sheets.
+   flattened into instructions in the scene buffer. This replaces multi-part
+   silhouettes with one traced object, adds real cut-outs (door openings,
+   ports, bevels) and keeps a data-driven, versioned definition alongside the
+   existing catalogs.
+4. **World SDF.** A sparse brick or clipmap distance volume baked with
+   `RenderingDevice` compute from the shape list. It accelerates distant
+   tracing, feeds wider soft shadows, AO and reflections, and supports
+   deformable regolith: excavation and fill become SDF edits that match the
+   terrain-parcel gameplay.
+5. **Top-down 2D mode.** Civ13, Space Station 13 and Pocket Stronghold are
+   tile-based top-down games. Their remakes can use the same SDF vocabulary
+   in 2D (tiles, walls, items and lighting from 2D distance fields),
+   rendered by the same compute path from an overhead orthographic camera.
 
 ## Engine decision: stay on Godot
 
 Recommendation: keep Godot 4.7 as the engine and own the SDF renderer inside it.
 
-- Phase 1 shows the requirement fits inside Godot's normal pipeline: the
-  traced surfaces receive Godot's lighting, shadows and post-processing
-  without engine changes, on all three renderers.
-- Phases 2 and 3 have supported extension points: shader includes, instance
-  uniforms, `RenderingDevice` compute and `CompositorEffect`. None needs a fork.
+- Phase 1 shows SDF surfaces fit inside Godot's normal pipeline on all
+  three renderers without engine changes.
+- Polygon-free rendering (phase 2) also has supported extension points:
+  `CompositorEffect` and `RenderingDevice` compute can replace the opaque
+  scene pass while keeping Godot's transparency, post-processing, XR and UI.
+  None needs a fork.
 - A custom engine would first have to replace what the project already relies
   on: Jolt physics, OpenXR (Quest 3), GodotSteam, headless world hosts,
   Windows and Linux exports in CI, input, audio, UI and the editor, plus 214
@@ -121,7 +202,7 @@ Recommendation: keep Godot 4.7 as the engine and own the SDF renderer inside it.
 
 Revisit the decision only if one of these measured triggers occurs:
 - A representative station scene with about 5,000 traced primitives cannot
-  hold 90 fps in VR, or 60 fps on desktop, after phase 3's single-pass trace.
+  hold 90 fps in VR, or 60 fps on desktop, on the phase 2 compute path.
 - Godot cannot expose a frame-graph stage the world SDF needs.
 
 Even then, the first step would be a native GDExtension renderer module, not
