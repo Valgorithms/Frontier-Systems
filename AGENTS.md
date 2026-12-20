@@ -49,3 +49,4 @@
 | Skill | Use when |
 | --- | --- |
 | [`frontier-rendering-references`](.agents/skills/frontier-rendering-references/SKILL.md) | Planning or writing SDF or shader rendering code, or choosing a third-party shader, texture or HDRI |
+| [`frontier-render-verification`](.agents/skills/frontier-render-verification/SKILL.md) | Verifying any change to SDF tracing, shading or render data layouts before claiming it works |

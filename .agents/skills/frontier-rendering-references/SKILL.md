@@ -27,7 +27,18 @@ writing code.
   published scenes, naming what each uses (soft shadows, ambient occlusion,
   smooth minimum, domain repetition, normals, step size control, antialiased
   edges, terrain, characters). Use it to find a worked example of a technique.
-- Neither page stated a license for its code when read. Learn the maths there
+- [mote](https://github.com/3merillon/mote) by 3merillon (MIT, read at
+  commit `c0f0807`): a WebGPU (TypeScript, WGSL) engine that samples a
+  distance-field world once into small discs. It runs in desktop Chrome only,
+  draws terrain only, and uses hidden helper triangles, so it is a study
+  source, not something to adopt. Worth reading in `AGENTS.md` and
+  `docs/log.md`: checks against an exact second picture that are made to fail
+  once (now the `frontier-render-verification` skill), a brick pyramid where
+  each child refines its parent exactly, whole-number positions relative to
+  the eye at planet scale, level-of-detail switches that slide from the
+  parent's look, and sunlight from nested height charts for open terrain.
+  Its performance figures are the author's own and were not reproduced.
+- Neither Quilez page stated a license for its code when read. Learn the maths there
   and write the project's own implementation; do not paste code from them.
 
 ## Shader study
